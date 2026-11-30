@@ -13,15 +13,3 @@ Offline vehicle maintenance and fuel expense tracker built with Flutter. Works w
 
 ![Dashboard](evidence/dashboard.png)
 
-## Getting started
-
-```bash
-flutter pub get
-flutter run
-```
-
-Run the tests with:
-
-```bash
-flutter test
-```
