@@ -71,11 +71,16 @@ class _LogFormScreenState extends State<LogFormScreen> {
   }
 
   Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final firstDate = DateTime(2000);
+    final initialDate = _date.isAfter(today)
+        ? today
+        : (_date.isBefore(firstDate) ? firstDate : _date);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: today,
     );
     if (picked == null) return;
     setState(() {
