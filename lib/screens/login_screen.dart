@@ -1,21 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart' hide User;
 
 import '../models/user.dart';
-import '../services/database_service.dart';
+import '../services/cloud_data_service.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final ValueChanged<User> onAuthenticated;
-  final Future<User?> Function(String email, String password) onCloudSignIn;
-  final Future<User?> Function(String email, String password, String vehicleName, String vehicleType, String engineType, String? plateNumber) onCloudRegister;
 
   const LoginScreen({
     super.key,
     required this.onAuthenticated,
-    required this.onCloudSignIn,
-    required this.onCloudRegister,
   });
 
   @override
@@ -26,12 +24,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _db = DatabaseService.instance;
 
   bool _obscurePassword = true;
   bool _loading = false;
   String? _error;
-  bool _useCloud = false; // Toggle between local and cloud auth
 
   @override
   void dispose() {
@@ -40,61 +36,37 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submitLocal() async {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final user = await _db.login(
+      final cloud = context.read<CloudDataService>();
+      await cloud.signIn(
         _emailController.text.trim(),
         _passwordController.text,
       );
       if (!mounted) return;
-      if (user == null) {
-        setState(() {
-          _error = 'Incorrect username or password.';
-          _loading = false;
-        });
-        return;
-      }
-      await _db.startSession(user.id);
-      if (!mounted) return;
+      
+      final firebaseUser = cloud.currentUser;
+      final user = User(
+        id: int.parse(firebaseUser!.uid.hashCode.toString().substring(0, 8)),
+        username: firebaseUser.email ?? 'user',
+        createdAt: DateTime.now(),
+      );
       widget.onAuthenticated(user);
-    } catch (error) {
+    } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not log in. $error';
+        _error = e.message ?? 'Sign in failed';
         _loading = false;
       });
-    }
-  }
-
-  Future<void> _submitCloud() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final user = await widget.onCloudSignIn(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
-      if (!mounted) return;
-      if (user == null) {
-        setState(() {
-          _error = 'Invalid email or password.';
-          _loading = false;
-        });
-        return;
-      }
-      widget.onAuthenticated(user);
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not sign in. $error';
+        _error = 'Could not sign in: $error';
         _loading = false;
       });
     }
@@ -115,9 +87,6 @@ class _LoginScreenState extends State<LoginScreen> {
           onRegistered: (user) {
             Navigator.of(registerContext).pop();
             widget.onAuthenticated(user);
-          },
-          onCloudRegister: (email, password, vehicleName, vehicleType, engineType, plateNumber) async {
-            return await widget.onCloudRegister(email, password, vehicleName, vehicleType, engineType, plateNumber);
           },
         ),
       ),
@@ -166,71 +135,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  
-                  // Auth mode toggle
-                  Container(
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() => _useCloud = false),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: !_useCloud ? colorScheme.primary : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'LOCAL',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: !_useCloud ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() => _useCloud = true),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _useCloud ? colorScheme.primary : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Center(
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.cloud, size: 16, color: _useCloud ? colorScheme.onPrimary : colorScheme.onSurfaceVariant),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'CLOUD SYNC',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        color: _useCloud ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 16),
-                  
                   Card(
                     elevation: 0,
                     color: Colors.white,
@@ -246,16 +150,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              _useCloud ? 'Sign in with Cloud Sync' : 'Welcome back',
+                              'Sign In',
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              _useCloud
-                                  ? 'Sync data across devices via Firebase'
-                                  : 'Log in with your local account.',
+                              'Cloud sync enabled',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -264,17 +166,17 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextFormField(
                               controller: _emailController,
                               textInputAction: TextInputAction.next,
-                              autofillHints: _useCloud ? const [AutofillHints.email] : const [AutofillHints.username],
-                              decoration: InputDecoration(
-                                labelText: _useCloud ? 'Email' : 'Username',
-                                prefixIcon: Icon(_useCloud ? Icons.email_outlined : Icons.person_outline),
+                              autofillHints: const [AutofillHints.email],
+                              decoration: const InputDecoration(
+                                labelText: 'Email',
+                                prefixIcon: Icon(Icons.email_outlined),
                               ),
-                              keyboardType: _useCloud ? TextInputType.emailAddress : TextInputType.text,
+                              keyboardType: TextInputType.emailAddress,
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return _useCloud ? 'Enter your email' : 'Enter your username';
+                                  return 'Enter your email';
                                 }
-                                if (_useCloud && !value.contains('@')) {
+                                if (!value.contains('@')) {
                                   return 'Enter a valid email';
                                 }
                                 return null;
@@ -285,7 +187,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               controller: _passwordController,
                               obscureText: _obscurePassword,
                               autofillHints: const [AutofillHints.password],
-                              onFieldSubmitted: (_) => _useCloud ? _submitCloud() : _submitLocal(),
+                              onFieldSubmitted: (_) => _submit(),
                               decoration: InputDecoration(
                                 labelText: 'Password',
                                 prefixIcon: const Icon(Icons.lock_outline),
@@ -349,7 +251,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             SizedBox(
                               height: 50,
                               child: FilledButton(
-                                onPressed: _loading ? null : (_useCloud ? _submitCloud : _submitLocal),
+                                onPressed: _loading ? null : _submit,
                                 child: _loading
                                     ? Center(
                                         child: LoadingAnimationWidget.beat(
@@ -357,9 +259,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                           size: 24,
                                         ),
                                       )
-                                    : Text(
-                                        _useCloud ? 'Sign In & Sync' : 'Log In',
-                                        style: const TextStyle(
+                                    : const Text(
+                                        'Sign In',
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -368,8 +270,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 8),
                             TextButton(
                               onPressed: _loading ? null : _openRegister,
-                              child: Text(
-                                _useCloud ? 'New here? Create cloud account' : 'New here? Create a local account',
+                              child: const Text(
+                                'New here? Create an account',
                               ),
                             ),
                           ],
@@ -382,20 +284,19 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        _useCloud ? Icons.cloud_outlined : Icons.cloud_off_outlined,
+                        Icons.cloud_outlined,
                         size: 16,
                         color: colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          _useCloud
-                              ? 'Cloud sync enabled · Data syncs across devices via Firebase'
-                              : '100% offline · Your data stays on this device',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                          'Cloud sync · Data stored securely in Firebase',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      )),
+                      ),
                     ],
                   ),
                 ],

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:provider/provider.dart';
 
 import '../models/user.dart';
 import '../models/vehicle.dart';
-import '../services/database_service.dart';
+import '../services/cloud_data_service.dart';
 import 'home_screen.dart';
 import 'recent_logs_screen.dart';
 import 'reports_screen.dart';
@@ -26,7 +27,7 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  final _db = DatabaseService.instance;
+  late final CloudDataService _cloud;
 
   List<Vehicle> _vehicles = const [];
   Vehicle? _active;
@@ -37,12 +38,13 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    _cloud = context.read<CloudDataService>();
     _loadVehicles();
   }
 
   Future<void> _loadVehicles({int? preferId}) async {
     try {
-      final vehicles = await _db.getVehicles(widget.user.id);
+      final vehicles = await _cloud.getVehicles();
       if (vehicles.isEmpty) {
         if (!mounted) return;
         setState(() {
@@ -53,14 +55,10 @@ class _MainShellState extends State<MainShell> {
         });
         return;
       }
-      final savedId = preferId ??
-          _active?.id ??
-          await _db.getActiveVehicleId(widget.user.id);
       final active = vehicles.firstWhere(
-        (vehicle) => vehicle.id == savedId,
+        (vehicle) => vehicle.id == preferId,
         orElse: () => vehicles.first,
       );
-      await _db.setActiveVehicleId(widget.user.id, active.id);
       if (!mounted) return;
       setState(() {
         _vehicles = vehicles;
@@ -78,7 +76,6 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _switchVehicle(Vehicle vehicle) async {
-    await _db.setActiveVehicleId(widget.user.id, vehicle.id);
     if (!mounted) return;
     setState(() => _active = vehicle);
   }
@@ -196,62 +193,70 @@ class _MainShellState extends State<MainShell> {
       );
     }
 
-    final pages = <Widget>[
-      HomeScreen(
-        key: ValueKey('home-${active.id}'),
-        user: widget.user,
-        vehicle: active,
-        vehicles: _vehicles,
-        onSwitchVehicle: _switchVehicle,
-        onOpenRecentLogs: () => setState(() => _index = 1),
-        onOpenGarage: () => setState(() => _index = 3),
-        onLogout: widget.onLogout,
-      ),
-      RecentLogsScreen(
-        key: ValueKey('recent-logs-${active.id}'),
-        vehicle: active,
-      ),
-      ReportsScreen(
-        key: ValueKey('reports-${active.id}'),
-        vehicle: active,
-      ),
-      VehiclesScreen(
-        user: widget.user,
-        vehicles: _vehicles,
-        activeVehicleId: active.id,
-        onSetActive: _switchVehicle,
-        onVehiclesChanged: _loadVehicles,
-        onVehicleCreated: (vehicle) => _loadVehicles(preferId: vehicle.id),
-      ),
-    ];
-
-    return Scaffold(
-      body: pages[_index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (index) => setState(() => _index = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Recent Logs',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Reports',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.garage_outlined),
-            selectedIcon: Icon(Icons.garage),
-            label: 'Garage',
-          ),
-        ],
+    return MultiProvider(
+      providers: [
+        Provider<CloudDataService>.value(
+          value: CloudDataService.instance,
+        ),
+      ],
+      child: Scaffold(
+        body: IndexedStack(
+          index: _index,
+          children: [
+            HomeScreen(
+              key: ValueKey('home-${active.id}'),
+              user: widget.user,
+              vehicle: active,
+              vehicles: _vehicles,
+              onSwitchVehicle: _switchVehicle,
+              onOpenRecentLogs: () => setState(() => _index = 1),
+              onOpenGarage: () => setState(() => _index = 3),
+              onLogout: widget.onLogout,
+            ),
+            RecentLogsScreen(
+              key: ValueKey('recent-logs-${active.id}'),
+              vehicle: active,
+            ),
+            ReportsScreen(
+              key: ValueKey('reports-${active.id}'),
+              vehicle: active,
+            ),
+            VehiclesScreen(
+              user: widget.user,
+              vehicles: _vehicles,
+              activeVehicleId: active.id,
+              onSetActive: _switchVehicle,
+              onVehiclesChanged: _loadVehicles,
+              onVehicleCreated: (vehicle) => _loadVehicles(preferId: vehicle.id),
+            ),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _index,
+          onDestinationSelected: (index) => setState(() => _index = index),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long),
+              label: 'Recent Logs',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart),
+              label: 'Reports',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.garage_outlined),
+              selectedIcon: Icon(Icons.garage),
+              label: 'Garage',
+            ),
+          ],
+        ),
       ),
     );
   }

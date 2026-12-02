@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:provider/provider.dart';
 
 import '../models/user.dart';
-import '../services/cloud_sync_service.dart';
-import '../services/database_service.dart';
+import '../services/cloud_data_service.dart';
 import 'login_screen.dart';
 import 'main_shell.dart';
 
@@ -15,8 +15,7 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  final DatabaseService _db = DatabaseService.instance;
-  final CloudSyncService _cloud = CloudSyncService.instance;
+  final CloudDataService _cloud = CloudDataService.instance;
 
   User? _user;
   bool _loading = true;
@@ -34,45 +33,39 @@ class _AuthGateState extends State<AuthGate> {
       _error = null;
     });
     try {
-      await _db.init();
-      
-      // Check Firebase auth first
+      // Check Firebase auth
       final firebaseUser = _cloud.currentUser;
       if (firebaseUser != null) {
-        // Get local user by matching email/username
-        final localUser = await _getLocalUserForFirebase();
+        // Create a user object from Firebase user
+        final user = User(
+          id: int.parse(firebaseUser.uid.hashCode.toString().substring(0, 8)),
+          username: firebaseUser.email ?? 'user',
+          createdAt: DateTime.now(),
+        );
         if (!mounted) return;
         setState(() {
-          _user = localUser;
+          _user = user;
           _loading = false;
         });
         return;
       }
 
-      // Fallback to local session
-      final user = await _db.getSessionUser();
+      // No session
       if (!mounted) return;
       setState(() {
-        _user = user;
+        _user = null;
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not open the local database.\n$error';
+        _error = 'Auth error: $error';
         _loading = false;
       });
     }
   }
 
-  Future<User?> _getLocalUserForFirebase() async {
-    // Better approach: store firebase_uid in local user table
-    // For now, return the session user
-    return await _db.getSessionUser();
-  }
-
   Future<void> _logout() async {
-    await _db.endSession();
     await _cloud.signOut();
     if (!mounted) return;
     setState(() => _user = null);
@@ -92,7 +85,7 @@ class _AuthGateState extends State<AuthGate> {
                 size: 44,
               ),
               const SizedBox(height: 16),
-              const Text('Opening BiyaheLog...'),
+              const Text('Loading BiyaheLog...'),
             ],
           ),
         ),
@@ -106,13 +99,13 @@ class _AuthGateState extends State<AuthGate> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.storage, size: 48),
+                const Icon(Icons.cloud_off, size: 48),
                 const SizedBox(height: 12),
                 Text(_error!, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _restoreSession,
-                  child: const Text('Try again'),
+                  child: const Text('Retry'),
                 ),
               ],
             ),
@@ -122,31 +115,22 @@ class _AuthGateState extends State<AuthGate> {
     }
     final user = _user;
     if (user == null) {
-      return LoginScreen(
-        onAuthenticated: (authenticated) {
-          setState(() => _user = authenticated);
-        },
-        onCloudSignIn: (email, password) async {
-          await _cloud.signIn(email, password);
-          final localUser = await _db.getSessionUser();
-          return localUser;
-        },
-        onCloudRegister: (email, password, vehicleName, vehicleType, engineType, plateNumber) async {
-          await _cloud.register(email, password);
-          // Register locally too
-          final user = await _db.register(
-            username: email,
-            password: password,
-            vehicleName: vehicleName,
-            vehicleType: vehicleType,
-            engineType: engineType,
-            plateNumber: plateNumber,
-          );
-          await _db.startSession(user.id);
-          return user;
-        },
+      return MultiProvider(
+        providers: [
+          Provider<CloudDataService>.value(value: _cloud),
+        ],
+        child: LoginScreen(
+          onAuthenticated: (authenticated) {
+            setState(() => _user = authenticated);
+          },
+        ),
       );
     }
-    return MainShell(user: user, onLogout: _logout);
+    return MultiProvider(
+      providers: [
+        Provider<CloudDataService>.value(value: _cloud),
+      ],
+      child: MainShell(user: user, onLogout: _logout),
+    );
   }
 }

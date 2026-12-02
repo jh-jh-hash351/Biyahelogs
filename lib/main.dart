@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
 
 import 'screens/auth_gate.dart';
-import 'services/cloud_sync_service.dart';
+import 'services/cloud_database_service.dart';
 import 'services/monitoring_service.dart';
 import 'services/network_service.dart';
 import 'firebase_options.dart';
@@ -14,7 +15,7 @@ void main() async {
   );
   MonitoringService.instance.start();
   NetworkService.instance.init();
-  CloudSyncService.instance.init();
+  await CloudDatabaseService.instance.init();
   runApp(const BiyaheLogApp());
 }
 

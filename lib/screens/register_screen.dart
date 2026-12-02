@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart' hide User;
 
 import '../models/user.dart';
 import '../models/vehicle.dart';
-import '../services/database_service.dart';
+import '../services/cloud_data_service.dart';
 
 class RegisterScreen extends StatefulWidget {
   final ValueChanged<User> onRegistered;
-  final Future<User?> Function(String email, String password, String vehicleName, String vehicleType, String engineType, String? plateNumber) onCloudRegister;
 
   const RegisterScreen({
     super.key,
     required this.onRegistered,
-    required this.onCloudRegister,
   });
 
   @override
@@ -26,26 +26,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmController = TextEditingController();
   final _vehicleNameController = TextEditingController();
   final _plateController = TextEditingController();
-  final _securityAnswerController = TextEditingController();
-  final _db = DatabaseService.instance;
 
   String _vehicleType = vehicleTypes.first;
   String _engineType = engineTypes.first;
   bool _obscurePassword = true;
   bool _loading = false;
   String? _error;
-  String? _selectedQuestion;
-  bool _useCloud = false;
-
-  static const List<String> _securityQuestions = [
-    'What is the name of your first pet?',
-    'What is your mother\'s maiden name?',
-    'What was the name of your elementary school?',
-    'What is the name of the town where you were born?',
-    'What was the make of your first vehicle?',
-    'What is your favorite food?',
-    'What was your childhood nickname?',
-  ];
 
   @override
   void dispose() {
@@ -54,77 +40,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _confirmController.dispose();
     _vehicleNameController.dispose();
     _plateController.dispose();
-    _securityAnswerController.dispose();
     super.dispose();
   }
 
-  Future<void> _submitLocal() async {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final user = await _db.register(
-        username: _emailController.text.trim(),
-        password: _passwordController.text,
-        vehicleName: _vehicleNameController.text.trim(),
-        vehicleType: _vehicleType,
-        engineType: _engineType,
+      final cloud = context.read<CloudDataService>();
+      final credential = await cloud.register(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
+      
+      if (!mounted) return;
+      
+      // Create first vehicle
+      final vehicle = await cloud.createVehicle(
+        name: _vehicleNameController.text.trim(),
+        type: _vehicleType,
+        engine: _engineType,
         plateNumber: _plateController.text.trim().isEmpty
             ? null
             : _plateController.text.trim().toUpperCase(),
-        securityQuestion: _selectedQuestion,
-        securityAnswer: _securityAnswerController.text.trim().isEmpty
-            ? null
-            : _securityAnswerController.text.trim(),
       );
-      await _db.startSession(user.id);
-      if (!mounted) return;
-      widget.onRegistered(user);
-    } on UsernameTakenException {
-      if (!mounted) return;
-      setState(() {
-        _error = 'That username is already taken. Try another one.';
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'Could not create the account. $error';
-        _loading = false;
-      });
-    }
-  }
 
-  Future<void> _submitCloud() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final user = await widget.onCloudRegister(
-        _emailController.text.trim(),
-        _passwordController.text,
-        _vehicleNameController.text.trim(),
-        _vehicleType,
-        _engineType,
-        _plateController.text.trim().isEmpty ? null : _plateController.text.trim().toUpperCase(),
+      final firebaseUser = credential.user!;
+      final user = User(
+        id: int.parse(firebaseUser.uid.hashCode.toString().substring(0, 8)),
+        username: firebaseUser.email ?? 'user',
+        createdAt: DateTime.now(),
       );
-      if (!mounted) return;
-      if (user == null) {
-        setState(() {
-          _error = 'Could not create cloud account.';
-          _loading = false;
-        });
-        return;
-      }
+      
       widget.onRegistered(user);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message ?? 'Registration failed';
+        _loading = false;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not create cloud account. $error';
+        _error = 'Could not create account: $error';
         _loading = false;
       });
     }
@@ -135,7 +96,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(_useCloud ? 'Create Cloud Account' : 'Create Local Account')),
+      appBar: AppBar(title: const Text('Create Account')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -147,96 +108,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Auth mode toggle
-                    Container(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.all(4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () => setState(() => _useCloud = false),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: !_useCloud ? colorScheme.primary : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    'LOCAL',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: !_useCloud ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () => setState(() => _useCloud = true),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: _useCloud ? colorScheme.primary : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Center(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.cloud, size: 16, color: _useCloud ? colorScheme.onPrimary : colorScheme.onSurfaceVariant),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'CLOUD SYNC',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          color: _useCloud ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    
-                    const SizedBox(height: 16),
-                    
                     _SectionCard(
-                      icon: _useCloud ? Icons.cloud_outlined : Icons.person_outline,
-                      title: _useCloud ? 'Your cloud account' : 'Your local account',
-                      subtitle: _useCloud
-                          ? 'Sync data across devices via Firebase'
-                          : 'Everything is stored on this device. No internet needed.',
+                      icon: Icons.cloud_outlined,
+                      title: 'Your Cloud Account',
+                      subtitle: 'Data syncs across all your devices via Firebase',
                       children: [
                         TextFormField(
                           controller: _emailController,
                           textInputAction: TextInputAction.next,
-                          keyboardType: _useCloud ? TextInputType.emailAddress : TextInputType.text,
-                          autofillHints: _useCloud ? const [AutofillHints.email] : const [AutofillHints.username],
-                          decoration: InputDecoration(
-                            labelText: _useCloud ? 'Email' : 'Username',
-                            prefixIcon: Icon(_useCloud ? Icons.email_outlined : Icons.alternate_email),
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(Icons.email_outlined),
                           ),
                           validator: (value) {
-                            final username = value?.trim() ?? '';
-                            if (username.isEmpty) {
-                              return _useCloud ? 'Enter your email' : 'Choose a username';
+                            final email = value?.trim() ?? '';
+                            if (email.isEmpty) {
+                              return 'Enter your email';
                             }
-                            if (_useCloud) {
-                              if (!username.contains('@')) return 'Enter a valid email';
-                            } else {
-                              if (username.length < 3) return 'Use at least 3 characters';
-                            }
+                            if (!email.contains('@')) return 'Enter a valid email';
                             return null;
                           },
                         ),
@@ -286,60 +177,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             return null;
                           },
                         ),
-                        if (!_useCloud) ...[
-                          const SizedBox(height: 14),
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedQuestion,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Security question (for recovery)',
-                              prefixIcon: Icon(Icons.help_outline),
-                            ),
-                            hint: const Text('Select a security question'),
-                            items: _securityQuestions
-                                .map(
-                                  (q) => DropdownMenuItem(
-                                    value: q,
-                                    child: Text(
-                                      q,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (value) {
-                              setState(() => _selectedQuestion = value);
-                            },
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Please select a security question';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                          TextFormField(
-                            controller: _securityAnswerController,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Security answer',
-                              hintText: 'Answer for password recovery',
-                              prefixIcon: Icon(Icons.shield_outlined),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Please provide an answer';
-                              }
-                              return null;
-                            },
-                          ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 16),
                     _SectionCard(
                       icon: Icons.garage_outlined,
-                      title: 'Your first vehicle',
+                      title: 'Your First Vehicle',
                       subtitle:
                           'Works with any vehicle — motorcycle, tricycle, car, van, truck, jeepney, and more.',
                       children: [
@@ -441,7 +284,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     SizedBox(
                       height: 52,
                       child: FilledButton.icon(
-                        onPressed: _loading ? null : (_useCloud ? _submitCloud : _submitLocal),
+                        onPressed: _loading ? null : _submit,
                         icon: _loading
                             ? LoadingAnimationWidget.beat(
                                 color: colorScheme.onPrimary,
@@ -449,18 +292,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               )
                             : const Icon(Icons.check),
                         label: Text(
-                          _loading
-                              ? 'Creating account...'
-                              : (_useCloud ? 'Create Cloud Account' : 'Create Local Account'),
+                          _loading ? 'Creating account...' : 'Create Account',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      _useCloud
-                          ? 'Cloud sync enabled · Data syncs across devices via Firebase'
-                          : 'You can add or switch between more vehicles later in the Garage.',
+                      'Your data syncs automatically across all devices.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
