@@ -7,7 +7,11 @@ void main() {
   testWidgets('login screen renders for a fresh install', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: LoginScreen(onAuthenticated: (_) {}),
+        home: LoginScreen(
+          onAuthenticated: (_) {},
+          onCloudSignIn: (_, _) async => null,
+          onCloudRegister: (_, _, _, _, _, _) async => null,
+        ),
       ),
     );
 
@@ -20,7 +24,11 @@ void main() {
   testWidgets('login form validates empty fields', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: LoginScreen(onAuthenticated: (_) {}),
+        home: LoginScreen(
+          onAuthenticated: (_) {},
+          onCloudSignIn: (_, _) async => null,
+          onCloudRegister: (_, _, _, _, _, _) async => null,
+        ),
       ),
     );
 

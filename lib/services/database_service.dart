@@ -54,7 +54,7 @@ class DatabaseService {
         databasePath ?? p.join(await getDatabasesPath(), 'biyahe_log.db');
     _db = await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -90,6 +90,7 @@ class DatabaseService {
         engine TEXT NOT NULL,
         plate_number TEXT,
         created_at TEXT NOT NULL,
+        updated_at TEXT,
         FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
       )
     ''');
@@ -134,6 +135,12 @@ class DatabaseService {
       );
       await db.execute(
         'ALTER TABLE users ADD COLUMN security_salt TEXT',
+      );
+    }
+    if (oldVersion < 3) {
+      // Add updated_at column to vehicles table
+      await db.execute(
+        'ALTER TABLE vehicles ADD COLUMN updated_at TEXT',
       );
     }
   }
@@ -349,6 +356,12 @@ class DatabaseService {
     return rows.map(Vehicle.fromMap).toList();
   }
 
+  Future<List<Vehicle>> getVehiclesForUser(String uid) async {
+    final id = int.tryParse(uid);
+    if (id == null) return <Vehicle>[];
+    return getVehicles(id);
+  }
+
   Future<Vehicle?> getVehicle(int id) async {
     final rows = await _database.query(
       'vehicles',
@@ -395,6 +408,7 @@ class DatabaseService {
         'type': vehicle.type,
         'engine': vehicle.engine,
         'plate_number': vehicle.plateNumber,
+        'updated_at': DateTime.now().toIso8601String(),
       },
       where: 'id = ?',
       whereArgs: [vehicle.id],

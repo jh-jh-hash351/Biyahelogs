@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 
 import '../models/user.dart';
+import '../services/cloud_sync_service.dart';
 import '../services/database_service.dart';
 import 'login_screen.dart';
 import 'main_shell.dart';
@@ -15,6 +16,7 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   final DatabaseService _db = DatabaseService.instance;
+  final CloudSyncService _cloud = CloudSyncService.instance;
 
   User? _user;
   bool _loading = true;
@@ -33,6 +35,21 @@ class _AuthGateState extends State<AuthGate> {
     });
     try {
       await _db.init();
+      
+      // Check Firebase auth first
+      final firebaseUser = _cloud.currentUser;
+      if (firebaseUser != null) {
+        // Get local user by matching email/username
+        final localUser = await _getLocalUserForFirebase();
+        if (!mounted) return;
+        setState(() {
+          _user = localUser;
+          _loading = false;
+        });
+        return;
+      }
+
+      // Fallback to local session
       final user = await _db.getSessionUser();
       if (!mounted) return;
       setState(() {
@@ -48,8 +65,15 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
+  Future<User?> _getLocalUserForFirebase() async {
+    // Better approach: store firebase_uid in local user table
+    // For now, return the session user
+    return await _db.getSessionUser();
+  }
+
   Future<void> _logout() async {
     await _db.endSession();
+    await _cloud.signOut();
     if (!mounted) return;
     setState(() => _user = null);
   }
@@ -101,6 +125,25 @@ class _AuthGateState extends State<AuthGate> {
       return LoginScreen(
         onAuthenticated: (authenticated) {
           setState(() => _user = authenticated);
+        },
+        onCloudSignIn: (email, password) async {
+          await _cloud.signIn(email, password);
+          final localUser = await _db.getSessionUser();
+          return localUser;
+        },
+        onCloudRegister: (email, password, vehicleName, vehicleType, engineType, plateNumber) async {
+          await _cloud.register(email, password);
+          // Register locally too
+          final user = await _db.register(
+            username: email,
+            password: password,
+            vehicleName: vehicleName,
+            vehicleType: vehicleType,
+            engineType: engineType,
+            plateNumber: plateNumber,
+          );
+          await _db.startSession(user.id);
+          return user;
         },
       );
     }

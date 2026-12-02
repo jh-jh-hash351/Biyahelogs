@@ -26,6 +26,7 @@ class Vehicle {
   final String engine;
   final String? plateNumber;
   final DateTime createdAt;
+  final DateTime? updatedAt;
 
   const Vehicle({
     required this.id,
@@ -35,6 +36,7 @@ class Vehicle {
     required this.engine,
     this.plateNumber,
     required this.createdAt,
+    this.updatedAt,
   });
 
   bool get isElectric => engine == 'Electric';
@@ -52,6 +54,7 @@ class Vehicle {
       engine: map['engine'] as String,
       plateNumber: map['plate_number'] as String?,
       createdAt: DateTime.parse(map['created_at'] as String),
+      updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at'] as String) : null,
     );
   }
 
@@ -64,6 +67,7 @@ class Vehicle {
       'engine': engine,
       'plate_number': plateNumber,
       'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt?.toIso8601String(),
     };
   }
 }
