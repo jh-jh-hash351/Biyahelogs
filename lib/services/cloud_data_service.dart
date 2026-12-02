@@ -324,7 +324,7 @@ class CloudDataService {
           .get();
 
       final logs = logsSnapshot.docs.map(_logFromDoc).toList();
-      final vCost = logs.fold<double>(0, (sum, l) => sum + l.cost);
+      final vCost = logs.fold<double>(0, (total, l) => total + l.cost);
       final vLastHour = logs.where((l) => l.createdAt.isAfter(now.subtract(const Duration(hours: 1)))).length;
 
       totalLogs += logs.length;
@@ -426,7 +426,7 @@ class CloudDataService {
           .map(_logFromDoc)
           .toList();
       
-      final userCost = userLogs.fold<double>(0, (sum, l) => sum + l.cost);
+      final userCost = userLogs.fold<double>(0, (total, l) => total + l.cost);
       final userLastHour = userLogs.where((l) => l.createdAt.isAfter(now.subtract(const Duration(hours: 1)))).length;
       
       totalCost += userCost;

@@ -399,21 +399,6 @@ class CloudDatabaseService {
     return DateTime.now();
   }
 
-  // ─── Settings ────────────────────────────────────────────────────────────────
-
-  Future<String?> _getSetting(String key) async {
-    // Could store in Firestore if needed
-    return null;
-  }
-
-  Future<void> _setSetting(String key, String value) async {
-    // No-op
-  }
-
-  Future<void> _deleteSetting(String key) async {
-    // No-op
-  }
-
   Future<void> close() async {
     // No-op
   }

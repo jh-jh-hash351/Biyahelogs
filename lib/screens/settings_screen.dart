@@ -25,7 +25,6 @@ class _SettingsScreenState extends State<SettingsScreen>
   PermissionStatus _photosStatus = PermissionStatus.denied;
   bool _loading = true;
   String? _error;
-  ConnectivityStatus _connectivityStatus = ConnectivityStatus.offline;
   StreamSubscription<ConnectivityStatus>? _networkSub;
 
   bool get _supportsRuntimePermissions {
@@ -64,9 +63,8 @@ class _SettingsScreenState extends State<SettingsScreen>
         _error = null;
       });
       await _refreshPermissions();
-      _connectivityStatus = _network.currentStatus;
       _networkSub = _network.statusStream.listen((status) {
-        if (mounted) setState(() => _connectivityStatus = status);
+        // Network status listener (kept for future use)
       });
       if (!mounted) return;
       setState(() => _loading = false);

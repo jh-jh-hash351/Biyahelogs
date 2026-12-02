@@ -110,7 +110,7 @@ class CloudSyncService {
 
       await batch.commit();
     } catch (e) {
-      print('Cloud sync push error: $e');
+      // Cloud sync push error
     } finally {
       _isSyncing = false;
     }
@@ -154,7 +154,7 @@ class CloudSyncService {
         }
       }
     } catch (e) {
-      print('Vehicle sync error: $e');
+      // Vehicle sync error
     } finally {
       _isSyncing = false;
     }
@@ -196,7 +196,7 @@ class CloudSyncService {
         }
       }
     } catch (e) {
-      print('Log sync error: $e');
+      // Log sync error
     } finally {
       _isSyncing = false;
     }

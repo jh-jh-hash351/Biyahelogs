@@ -5,7 +5,6 @@ import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:provider/provider.dart';
 
 import '../models/user.dart';
-import '../models/user.dart' as models;
 import '../services/cloud_data_service.dart';
 import 'login_screen.dart';
 import 'main_shell.dart';

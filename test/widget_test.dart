@@ -9,16 +9,14 @@ void main() {
       MaterialApp(
         home: LoginScreen(
           onAuthenticated: (_) {},
-          onCloudSignIn: (_, _) async => null,
-          onCloudRegister: (_, _, _, _, _, _) async => null,
         ),
       ),
     );
 
     expect(find.text('BiyaheLog'), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Log in'), findsOneWidget);
-    expect(find.text('New here? Create a local account'), findsOneWidget);
+    expect(find.text('Sign In').at(0), findsOneWidget); // Title
+    expect(find.text('Cloud sync enabled'), findsOneWidget);
+    expect(find.text('New here? Create an account'), findsOneWidget);
   });
 
   testWidgets('login form validates empty fields', (tester) async {
@@ -26,16 +24,15 @@ void main() {
       MaterialApp(
         home: LoginScreen(
           onAuthenticated: (_) {},
-          onCloudSignIn: (_, _) async => null,
-          onCloudRegister: (_, _, _, _, _, _) async => null,
         ),
       ),
     );
 
-    await tester.tap(find.text('Log in'));
+    // Tap the button (second "Sign In" text)
+    await tester.tap(find.text('Sign In').last);
     await tester.pump();
 
-    expect(find.text('Enter your username'), findsOneWidget);
+    expect(find.text('Enter your email'), findsOneWidget);
     expect(find.text('Enter your password'), findsOneWidget);
   });
 }

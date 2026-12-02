@@ -59,7 +59,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
       
       // Create first vehicle
-      final vehicle = await cloud.createVehicle(
+      await cloud.createVehicle(
         name: _vehicleNameController.text.trim(),
         type: _vehicleType,
         engine: _engineType,
