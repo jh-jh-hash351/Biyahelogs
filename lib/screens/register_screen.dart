@@ -214,6 +214,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             if (value == null) return;
                             setState(() => _vehicleType = value);
                           },
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Select a vehicle type';
+                            }
+                            return null;
+                          },
                         ),
                         const SizedBox(height: 14),
                         DropdownButtonFormField<String>(
@@ -233,6 +239,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           onChanged: (value) {
                             if (value == null) return;
                             setState(() => _engineType = value);
+                          },
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Select a fuel type';
+                            }
+                            return null;
                           },
                         ),
                         const SizedBox(height: 14),
