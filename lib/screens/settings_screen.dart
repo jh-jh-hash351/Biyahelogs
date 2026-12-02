@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../services/monitoring_service.dart';
 import '../services/network_service.dart';
 import '../services/settings_service.dart';
 
@@ -18,7 +17,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen>
     with WidgetsBindingObserver {
   final _settings = SettingsService.instance;
-  final _monitoring = MonitoringService.instance;
   final _network = NetworkService.instance;
 
   AppSettings? _prefs;
@@ -413,77 +411,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                         ),
                       ),
                     ],
-                    const SizedBox(height: 28),
-                    _SectionHeader(
-                      icon: Icons.monitor_heart_outlined,
-                      title: 'Admin Monitoring',
-                      subtitle:
-                          'Enable local API for remote dashboard access on your laptop.',
-                    ),
-                    const SizedBox(height: 10),
-                    _SettingsCard(
-                      children: [
-                        _ConnectionStatusTile(
-                          isOnline: _connectivityStatus == ConnectivityStatus.online,
-                          monitoringRunning: _monitoring.isRunning,
-                          port: _monitoring.port,
-                        ),
-                        const Divider(height: 1),
-                        SwitchListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          secondary: Icon(
-                            _monitoring.isRunning ? Icons.wifi : Icons.wifi_off,
-                            color: theme.colorScheme.primary,
-                          ),
-                          title: const Text('Enable monitoring server'),
-                          subtitle: Text(
-                            _monitoring.isRunning
-                                ? 'Running on port ${_monitoring.port} - Access from laptop via http://<phone-ip>:${_monitoring.port}'
-                                : 'Starts a local HTTP server for admin dashboard',
-                          ),
-                          value: _monitoring.isRunning,
-                          onChanged: (enabled) async {
-                            if (enabled) {
-                              await _monitoring.start();
-                            } else {
-                              await _monitoring.stop();
-                            }
-                            if (!mounted) return;
-                            setState(() {});
-                          },
-                        ),
-                        if (_monitoring.isRunning) ...[
-                          const Divider(height: 1),
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
-                            leading: const Icon(Icons.link),
-                            title: const Text('Test connection'),
-                            subtitle: const Text('Open in browser to verify'),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.open_in_new),
-                              onPressed: () {
-                                final url = 'http://localhost:${_monitoring.port}/health';
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('API: $url'),
-                                    action: SnackBarAction(
-                                      label: 'Copy',
-                                      onPressed: () {},
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
                   ],
                 ),
     );
@@ -530,100 +457,6 @@ class _SectionHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ConnectionStatusTile extends StatelessWidget {
-  final bool isOnline;
-  final bool monitoringRunning;
-  final int port;
-
-  const _ConnectionStatusTile({
-    required this.isOnline,
-    required this.monitoringRunning,
-    required this.port,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-      child: Row(
-        children: [
-          Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isOnline ? const Color(0xFF15803D) : theme.colorScheme.error,
-              boxShadow: isOnline
-                  ? [BoxShadow(color: const Color(0xFF15803D).withValues(alpha: 0.5), blurRadius: 8, spreadRadius: 2)]
-                  : null,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Network Status',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  isOnline ? 'Connected to WiFi - Auto online mode' : 'Offline - Waiting for WiFi',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isOnline ? const Color(0xFF15803D).withValues(alpha: 0.15) : theme.colorScheme.error.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: isOnline ? const Color(0xFF15803D) : theme.colorScheme.error),
-                      ),
-                      child: Text(
-                        isOnline ? 'ONLINE' : 'OFFLINE',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: isOnline ? const Color(0xFF15803D) : theme.colorScheme.error,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    if (monitoringRunning) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: theme.colorScheme.primary),
-                        ),
-                        child: Text(
-                          'SERVER: $port',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

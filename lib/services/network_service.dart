@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
-import 'monitoring_service.dart';
-
 class NetworkService {
   NetworkService._();
 
@@ -52,16 +50,7 @@ class NetworkService {
   }
 
   Future<void> _onBackOnline() async {
-    try {
-      // Restart monitoring server if it was enabled
-      final monitoring = MonitoringService.instance;
-      if (monitoring.isRunning) {
-        await monitoring.stop();
-        await monitoring.start();
-      }
-    } catch (e) {
-      debugPrint('Failed to restart monitoring on reconnect: $e');
-    }
+    // No monitoring server to restart
   }
 
   Future<void> dispose() async {

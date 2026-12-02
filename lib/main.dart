@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import 'screens/auth_gate.dart';
 import 'services/cloud_database_service.dart';
-import 'services/monitoring_service.dart';
 import 'services/network_service.dart';
 import 'firebase_options.dart';
 
@@ -13,7 +12,6 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  MonitoringService.instance.start();
   NetworkService.instance.init();
   runApp(const BiyaheLogApp());
 }
