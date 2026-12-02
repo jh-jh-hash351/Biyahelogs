@@ -20,12 +20,14 @@ class CloudDatabaseService {
   String? _currentUserId;
   String? get currentUserId => _currentUserId ?? _auth.currentUser?.uid;
 
-  // Initialize with current user
+  // Initialize with current user - non-blocking
   Future<void> init({String? userId}) async {
     _currentUserId = userId ?? _auth.currentUser?.uid;
-    if (_currentUserId == null) {
-      throw StateError('User not signed in');
-    }
+    // Don't throw if no user - just wait for sign in
+  }
+
+  Future<void> setUserId(String userId) async {
+    _currentUserId = userId;
   }
 
   // ─── Users ──────────────────────────────────────────────────────────────────

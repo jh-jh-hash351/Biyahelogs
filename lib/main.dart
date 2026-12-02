@@ -15,7 +15,6 @@ void main() async {
   );
   MonitoringService.instance.start();
   NetworkService.instance.init();
-  await CloudDatabaseService.instance.init();
   runApp(const BiyaheLogApp());
 }
 

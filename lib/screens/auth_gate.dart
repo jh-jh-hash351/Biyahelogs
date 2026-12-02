@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:provider/provider.dart';
 
 import '../models/user.dart';
+import '../models/user.dart' as models;
 import '../services/cloud_data_service.dart';
 import 'login_screen.dart';
 import 'main_shell.dart';
@@ -20,55 +23,62 @@ class _AuthGateState extends State<AuthGate> {
   User? _user;
   bool _loading = true;
   String? _error;
+  StreamSubscription? _authSub;
 
   @override
   void initState() {
     super.initState();
-    _restoreSession();
+    _listenToAuth();
   }
 
-  Future<void> _restoreSession() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      // Check Firebase auth
-      final firebaseUser = _cloud.currentUser;
+  void _listenToAuth() {
+    _authSub = _cloud.authStateChanges.listen((firebaseUser) {
+      if (!mounted) return;
       if (firebaseUser != null) {
-        // Create a user object from Firebase user
         final user = User(
           id: int.parse(firebaseUser.uid.hashCode.toString().substring(0, 8)),
           username: firebaseUser.email ?? 'user',
           createdAt: DateTime.now(),
         );
-        if (!mounted) return;
         setState(() {
           _user = user;
           _loading = false;
+          _error = null;
         });
-        return;
+      } else {
+        setState(() {
+          _user = null;
+          _loading = false;
+          _error = null;
+        });
       }
-
-      // No session
-      if (!mounted) return;
-      setState(() {
-        _user = null;
-        _loading = false;
-      });
-    } catch (error) {
+    }, onError: (error) {
       if (!mounted) return;
       setState(() {
         _error = 'Auth error: $error';
         _loading = false;
       });
-    }
+    });
+  }
+
+  void _retry() {
+    _listenToAuth();
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
   }
 
   Future<void> _logout() async {
     await _cloud.signOut();
     if (!mounted) return;
     setState(() => _user = null);
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
   }
 
   @override
@@ -104,7 +114,7 @@ class _AuthGateState extends State<AuthGate> {
                 Text(_error!, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
                 FilledButton(
-                  onPressed: _restoreSession,
+                  onPressed: _retry,
                   child: const Text('Retry'),
                 ),
               ],
