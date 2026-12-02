@@ -81,7 +81,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not create account: $error';
+        _error = 'Could not create account: ${error.runtimeType}: $error';
         _loading = false;
       });
     }
