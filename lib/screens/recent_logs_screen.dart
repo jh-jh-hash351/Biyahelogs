@@ -32,6 +32,7 @@ class _RecentLogsScreenState extends State<RecentLogsScreen> {
   bool _hasMore = true;
   int _totalCount = 0;
   String? _error;
+  bool _showLastHour = false; // Filter: last 1 hour
 
   final ScrollController _scrollController = ScrollController();
 
@@ -73,12 +74,22 @@ class _RecentLogsScreenState extends State<RecentLogsScreen> {
       _error = null;
     });
     try {
-      final total = await _db.getLogCount(widget.vehicle.id);
-      final logs = await _db.getLogsForVehiclePaged(
-        widget.vehicle.id,
-        offset: 0,
-        pageSize: _pageSize,
-      );
+      final since = _showLastHour ? DateTime.now().subtract(const Duration(hours: 1)) : null;
+      final total = _showLastHour
+          ? await _db.getLogCountSince(widget.vehicle.id, since!)
+          : await _db.getLogCount(widget.vehicle.id);
+      final logs = _showLastHour
+          ? await _db.getLogsForVehicleSince(
+              widget.vehicle.id,
+              since: since!,
+              offset: 0,
+              pageSize: _pageSize,
+            )
+          : await _db.getLogsForVehiclePaged(
+              widget.vehicle.id,
+              offset: 0,
+              pageSize: _pageSize,
+            );
       if (!mounted) return;
       setState(() {
         _logs = logs;
@@ -99,11 +110,19 @@ class _RecentLogsScreenState extends State<RecentLogsScreen> {
     if (_loadingMore || !_hasMore) return;
     setState(() => _loadingMore = true);
     try {
-      final more = await _db.getLogsForVehiclePaged(
-        widget.vehicle.id,
-        offset: _logs.length,
-        pageSize: _pageSize,
-      );
+      final since = _showLastHour ? DateTime.now().subtract(const Duration(hours: 1)) : null;
+      final more = _showLastHour
+          ? await _db.getLogsForVehicleSince(
+              widget.vehicle.id,
+              since: since!,
+              offset: _logs.length,
+              pageSize: _pageSize,
+            )
+          : await _db.getLogsForVehiclePaged(
+              widget.vehicle.id,
+              offset: _logs.length,
+              pageSize: _pageSize,
+            );
       if (!mounted) return;
       setState(() {
         _logs = [..._logs, ...more];
@@ -153,7 +172,7 @@ class _RecentLogsScreenState extends State<RecentLogsScreen> {
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
             Text(
-              '${widget.vehicle.name} · ${_loading ? "..." : "$_totalCount ${_totalCount == 1 ? "entry" : "entries"}"}',
+              '${widget.vehicle.name} · ${_loading ? "..." : "$_totalCount ${_totalCount == 1 ? "entry" : "entries"}"}${_showLastHour ? " (last 1h)" : ""}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -161,6 +180,17 @@ class _RecentLogsScreenState extends State<RecentLogsScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: Icon(
+              _showLastHour ? Icons.schedule : Icons.schedule_outlined,
+              color: _showLastHour ? Theme.of(context).colorScheme.primary : null,
+            ),
+            tooltip: 'Last 1 hour',
+            onPressed: () {
+              setState(() => _showLastHour = !_showLastHour);
+              _load();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',

@@ -54,4 +54,16 @@ class Vehicle {
       createdAt: DateTime.parse(map['created_at'] as String),
     );
   }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'user_id': userId,
+      'name': name,
+      'type': type,
+      'engine': engine,
+      'plate_number': plateNumber,
+      'created_at': createdAt.toIso8601String(),
+    };
+  }
 }

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'screens/auth_gate.dart';
+import 'services/monitoring_service.dart';
+import 'services/network_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  MonitoringService.instance.start();
+  NetworkService.instance.init();
   runApp(const BiyaheLogApp());
 }
 

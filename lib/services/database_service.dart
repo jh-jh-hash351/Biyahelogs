@@ -455,6 +455,31 @@ class DatabaseService {
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
+  Future<int> getLogCountSince(int vehicleId, DateTime since) async {
+    final result = await _database.rawQuery(
+      'SELECT COUNT(*) FROM logs WHERE vehicle_id = ? AND created_at >= ?',
+      [vehicleId, since.toIso8601String()],
+    );
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  Future<List<LogEntry>> getLogsForVehicleSince(
+    int vehicleId, {
+    required DateTime since,
+    required int offset,
+    required int pageSize,
+  }) async {
+    final rows = await _database.query(
+      'logs',
+      where: 'vehicle_id = ? AND created_at >= ?',
+      whereArgs: [vehicleId, since.toIso8601String()],
+      orderBy: 'date DESC, id DESC',
+      limit: pageSize,
+      offset: offset,
+    );
+    return rows.map(LogEntry.fromMap).toList();
+  }
+
   Future<LogEntry?> getLog(int id) async {
     final rows = await _database.query(
       'logs',
