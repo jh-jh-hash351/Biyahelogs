@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_auth/firebase_auth.dart' hide User;
 
 import '../models/user.dart';
-import '../services/cloud_data_service.dart';
+import '../services/database_service.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
@@ -22,7 +21,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
@@ -31,7 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -43,26 +42,21 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      final cloud = context.read<CloudDataService>();
-      await cloud.signIn(
-        _emailController.text.trim(),
+      final db = context.read<DatabaseService>();
+      final user = await db.login(
+        _usernameController.text.trim(),
         _passwordController.text,
       );
       if (!mounted) return;
-      
-      final firebaseUser = cloud.currentUser;
-      final user = User(
-        id: int.parse(firebaseUser!.uid.hashCode.toString().substring(0, 8)),
-        username: firebaseUser.email ?? 'user',
-        createdAt: DateTime.now(),
-      );
+      if (user == null) {
+        setState(() {
+          _error = 'Invalid username or password';
+          _loading = false;
+        });
+        return;
+      }
+      await db.startSession(user.id);
       widget.onAuthenticated(user);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message ?? 'Sign in failed';
-        _loading = false;
-      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -157,27 +151,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Cloud sync enabled',
+                              'Local account',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 20),
                             TextFormField(
-                              controller: _emailController,
+                              controller: _usernameController,
                               textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.email],
+                              autofillHints: const [AutofillHints.username],
                               decoration: const InputDecoration(
-                                labelText: 'Email',
-                                prefixIcon: Icon(Icons.email_outlined),
+                                labelText: 'Username',
+                                prefixIcon: Icon(Icons.person_outlined),
                               ),
-                              keyboardType: TextInputType.emailAddress,
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Enter your email';
-                                }
-                                if (!value.contains('@')) {
-                                  return 'Enter a valid email';
+                                  return 'Enter your username';
                                 }
                                 return null;
                               },
@@ -284,14 +274,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        Icons.cloud_outlined,
+                        Icons.storage_outlined,
                         size: 16,
                         color: colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          'Cloud sync · Data stored securely in Firebase',
+                          'Data stored locally on your device',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),

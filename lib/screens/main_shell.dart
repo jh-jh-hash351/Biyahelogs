@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/user.dart';
 import '../models/vehicle.dart';
-import '../services/cloud_data_service.dart';
+import '../services/database_service.dart';
 import 'home_screen.dart';
 import 'recent_logs_screen.dart';
 import 'reports_screen.dart';
@@ -27,7 +27,7 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  late final CloudDataService _cloud;
+  late final DatabaseService _db;
 
   List<Vehicle> _vehicles = const [];
   Vehicle? _active;
@@ -38,13 +38,13 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    _cloud = context.read<CloudDataService>();
+    _db = context.read<DatabaseService>();
     _loadVehicles();
   }
 
   Future<void> _loadVehicles({int? preferId}) async {
     try {
-      final vehicles = await _cloud.getVehicles();
+      final vehicles = await _db.getVehicles(widget.user.id);
       if (vehicles.isEmpty) {
         if (!mounted) return;
         setState(() {
@@ -195,8 +195,8 @@ class _MainShellState extends State<MainShell> {
 
     return MultiProvider(
       providers: [
-        Provider<CloudDataService>.value(
-          value: CloudDataService.instance,
+        Provider<DatabaseService>.value(
+          value: DatabaseService.instance,
         ),
       ],
       child: Scaffold(

@@ -15,7 +15,7 @@ void main() {
 
     expect(find.text('BiyaheLog'), findsOneWidget);
     expect(find.text('Sign In').at(0), findsOneWidget); // Title
-    expect(find.text('Cloud sync enabled'), findsOneWidget);
+    expect(find.text('Local account'), findsOneWidget);
     expect(find.text('New here? Create an account'), findsOneWidget);
   });
 
@@ -32,7 +32,7 @@ void main() {
     await tester.tap(find.text('Sign In').last);
     await tester.pump();
 
-    expect(find.text('Enter your email'), findsOneWidget);
+    expect(find.text('Enter your username'), findsOneWidget);
     expect(find.text('Enter your password'), findsOneWidget);
   });
 }

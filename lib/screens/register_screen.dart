@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_auth/firebase_auth.dart' hide User;
 
 import '../models/user.dart';
-import '../models/vehicle.dart';
-import '../services/cloud_data_service.dart';
+import '../services/database_service.dart';
 
 class RegisterScreen extends StatefulWidget {
   final ValueChanged<User> onRegistered;
@@ -21,11 +19,13 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   final _vehicleNameController = TextEditingController();
   final _plateController = TextEditingController();
+  final _securityQuestionController = TextEditingController();
+  final _securityAnswerController = TextEditingController();
 
   String _vehicleType = vehicleTypes.first;
   String _engineType = engineTypes.first;
@@ -35,11 +35,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     _vehicleNameController.dispose();
     _plateController.dispose();
+    _securityQuestionController.dispose();
+    _securityAnswerController.dispose();
     super.dispose();
   }
 
@@ -50,36 +52,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _error = null;
     });
     try {
-      final cloud = context.read<CloudDataService>();
-      final credential = await cloud.register(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
-      
-      if (!mounted) return;
-      
-      // Create first vehicle
-      await cloud.createVehicle(
-        name: _vehicleNameController.text.trim(),
-        type: _vehicleType,
-        engine: _engineType,
+      final db = context.read<DatabaseService>();
+      final user = await db.register(
+        username: _usernameController.text.trim(),
+        password: _passwordController.text,
+        vehicleName: _vehicleNameController.text.trim(),
+        vehicleType: _vehicleType,
+        engineType: _engineType,
         plateNumber: _plateController.text.trim().isEmpty
             ? null
             : _plateController.text.trim().toUpperCase(),
+        securityQuestion: _securityQuestionController.text.trim().isEmpty
+            ? null
+            : _securityQuestionController.text.trim(),
+        securityAnswer: _securityAnswerController.text.trim().isEmpty
+            ? null
+            : _securityAnswerController.text.trim(),
       );
-
-      final firebaseUser = credential.user!;
-      final user = User(
-        id: int.parse(firebaseUser.uid.hashCode.toString().substring(0, 8)),
-        username: firebaseUser.email ?? 'user',
-        createdAt: DateTime.now(),
-      );
-      
+      if (!mounted) return;
+      await db.startSession(user.id);
       widget.onRegistered(user);
-    } on FirebaseAuthException catch (e) {
+    } on UsernameTakenException {
       if (!mounted) return;
       setState(() {
-        _error = e.message ?? 'Registration failed';
+        _error = 'That username is already taken.';
         _loading = false;
       });
     } catch (error) {
@@ -109,25 +105,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _SectionCard(
-                      icon: Icons.cloud_outlined,
-                      title: 'Your Cloud Account',
-                      subtitle: 'Data syncs across all your devices via Firebase',
+                      icon: Icons.person_outlined,
+                      title: 'Your Local Account',
+                      subtitle: 'Data stored locally on your device',
                       children: [
                         TextFormField(
-                          controller: _emailController,
+                          controller: _usernameController,
                           textInputAction: TextInputAction.next,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.email],
+                          autofillHints: const [AutofillHints.username],
                           decoration: const InputDecoration(
-                            labelText: 'Email',
-                            prefixIcon: Icon(Icons.email_outlined),
+                            labelText: 'Username',
+                            prefixIcon: Icon(Icons.person_outlined),
                           ),
                           validator: (value) {
-                            final email = value?.trim() ?? '';
-                            if (email.isEmpty) {
-                              return 'Enter your email';
+                            final username = value?.trim() ?? '';
+                            if (username.isEmpty) {
+                              return 'Enter a username';
                             }
-                            if (!email.contains('@')) return 'Enter a valid email';
                             return null;
                           },
                         ),
@@ -252,6 +246,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 16),
+                    _SectionCard(
+                      icon: Icons.security_outlined,
+                      title: 'Security Question (Optional)',
+                      subtitle:
+                          'Helps recover your account if you forget your password.',
+                      children: [
+                        TextFormField(
+                          controller: _securityQuestionController,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Security question',
+                            hintText: 'e.g. Mother\'s maiden name?',
+                            prefixIcon: Icon(Icons.help_outline),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _securityAnswerController,
+                          textInputAction: TextInputAction.done,
+                          decoration: const InputDecoration(
+                            labelText: 'Answer',
+                            prefixIcon: Icon(Icons.lock_outline),
+                          ),
+                        ),
+                      ],
+                    ),
                     if (_error != null) ...[
                       const SizedBox(height: 16),
                       Container(
@@ -299,7 +320,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Your data syncs automatically across all devices.',
+                      'Your data is stored locally on this device.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
@@ -370,3 +391,23 @@ class _SectionCard extends StatelessWidget {
     );
   }
 }
+
+const vehicleTypes = [
+  'Motorcycle',
+  'Tricycle',
+  'Car',
+  'Van',
+  'Truck',
+  'Jeepney',
+  'Bus',
+  'Other',
+];
+
+const engineTypes = [
+  'Gasoline',
+  'Diesel',
+  'Electric',
+  'Hybrid',
+  'LPG',
+  'Other',
+];
